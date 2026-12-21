@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block content %}<h1>Recovery and retention</h1><section><h2>Archived enrollments</h2>{% for e in deleted %}<p><a href="/manage/{{e.pk}}/">{{e.student}} · {{e.offering}}</a> · {{e.removed}}</p>{% empty %}No archived enrollments.{% endfor %}</section>
+<section><h2>Retention review</h2>Review records before running the purge command from the server console.{% for e in due %}<p><a href="/manage/{{e.pk}}/">{{e.student}} · {{e.offering}}</a> · {{e.expiry}}</p>{% empty %} No records due.{% endfor %}</section>{% endblock %}

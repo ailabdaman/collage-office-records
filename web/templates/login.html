@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<section style="max-width:405px;margin:8vh auto;padding:34px"><small>STAFF ACCESS &nbsp; / &nbsp; REGISTRAR</small><h1>Sign in</h1><form method="post">{% csrf_token %}{{form.as_p}}<button>Continue →</button></form><p>Authorized college personnel only.</p></section>{% endblock %}
