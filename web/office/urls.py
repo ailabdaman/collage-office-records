@@ -1,9 +1,18 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
+from records import deletion, desk, monitor
 from records import views as v
 
 urlpatterns = [
+    path("system/readings/", monitor.readings),
+    path("system/", desk.system),
+    path("calendar/", desk.calendar),
+    path("password/", desk.password),
+    path("batch/", desk.batch),
+    path("guide/", desk.guide),
+    path("guide/<str:slug>/", desk.picture),
+    path("delete/<str:kind>/<int:pk>/", deletion.review),
     path("faculty/", v.faculty),
     path("faculty/<int:pk>/remove/", v.remove_teacher),
     path("faculty/<int:pk>/restore/", v.faculty, {"restore": True}),

@@ -144,3 +144,8 @@ class ImportRun(m.Model):
 class Maintenance(m.Model):
     last_backup = m.DateTimeField(null=True)
     last_error = m.DateTimeField(null=True)
+
+
+class OfficeControl(m.Model):
+    paused = m.BooleanField(default=False)
+    logo = m.TextField(blank=True)

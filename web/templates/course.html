@@ -20,8 +20,8 @@
 <div class="pair"><div class="field">{{new.password1.label_tag}}{{new.password1}}{{new.password1.errors}}</div><div class="field">{{new.password2.label_tag}}{{new.password2}}{{new.password2.errors}}</div></div>
 <small>Use at least 8 characters. Avoid common passwords, numbers alone and names.</small>
 <p><button type="button" class="plain" onclick="this.closest('details').querySelectorAll('input').forEach(el=>el.value='');this.closest('details').open=false">Clear new login</button></p></details>
-{% if editing %}<label>{{form.retired}} Retire this course and close admissions</label>{% endif %}
+{% if editing %}<label>{{form.retired}} Close this course to new students</label>{% endif %}
 </section>
 <div class="row"><button type="submit">{% if editing %}Save changes{% else %}Save course{% endif %}</button><a href="/courses/">Cancel</a>
-{% if editing and not locked %}<button class="plain" name="remove" style="margin-left:auto;color:#922e30" formnovalidate onclick="return confirm('Permanently remove this unused course?')">Remove unused course</button>{% endif %}</div>
+{% if editing %}<a class="delete" href="/delete/course/{{form.instance.pk}}/">Delete batch</a>{% endif %}</div>
 </form></div>{% endblock %}

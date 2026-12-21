@@ -72,7 +72,11 @@ def filtered(r, cohort=False):
             qs = qs.filter(**{field: v})
     q = r.GET.get("q", "").strip()
     return (
-        qs.filter(Q(student__name__icontains=q) | Q(student__code__icontains=q))
+        qs.filter(
+            Q(student__name__icontains=q)
+            | Q(student__code__icontains=q)
+            | Q(student__phone__icontains=q)
+        )
         if q
         else qs
     )
@@ -81,6 +85,8 @@ def filtered(r, cohort=False):
 @login_required
 def home(r):
     from django.core.paginator import Paginator
+
+    from .desk import metrics
 
     data = filtered(r)
     groups = []
@@ -114,6 +120,7 @@ def home(r):
         {
             "maintenance": Maintenance.objects.first() if r.user.is_superuser else None,
             "cycles": cycles,
+            **metrics(data),
             "maximum": maximum,
             "rows": Paginator(data, 25).get_page(r.GET.get("page")),
             "filters": params.urlencode(),
@@ -302,16 +309,7 @@ def courses(r, pk=None):
     before = list(obj.faculty.values_list("username", flat=True)) if obj else []
     locked = bool(obj and (obj.entry_set.exists() or obj.importrun_set.exists()))
     if post and "remove" in r.POST and obj:
-        if locked or r.POST.get("stamp") != str(obj.revision):
-            messages.error(
-                r,
-                "This course has changed or contains records. Review it before retiring it.",
-            )
-        else:
-            audit(r, "Removed unused course", d=str(obj))
-            obj.delete()
-            messages.success(r, "Unused course removed.")
-        return redirect("/courses/")
+        return redirect(f"/delete/course/{obj.pk}/")
     f = CourseForm(
         r.POST if post else None,
         instance=obj,
@@ -406,12 +404,13 @@ class Admission(Person):
         Offering.objects.filter(retired=False).order_by("course", "batch"),
         label="Course and batch",
         empty_label="Choose a course",
+        error_messages={"required": "Select a course and batch before you save."},
     )
 
 
 def admission_message(o, day):
     if o.retired:
-        return "This course has been retired."
+        return "This course is closed. Choose an open batch."
     if o.opens and day < o.opens:
         return (
             "Admissions open on "
@@ -512,7 +511,7 @@ def apply(r):
                         if Entry.objects.filter(student=person, offering=o).exists():
                             f.add_error(
                                 "offering",
-                                "This student already has an application for this batch. Check Register or Recovery.",
+                                "This student already has an application for this batch. Check Register or the Recycle Bin.",
                             )
                         d.update(name=person.name, phone=person.phone, code=person.code)
                     else:
@@ -526,7 +525,7 @@ def apply(r):
                         ):
                             f.add_error(
                                 None,
-                                "A student with the same name and phone already exists. Check Register before creating another profile.",
+                                "A student with the same name and phone already exists. Open Register and search for the phone number. For a returning student, choose Register for another course.",
                             )
                     if not f.errors:
                         d["applied"] = today
@@ -580,7 +579,11 @@ def record(r, pk):
         detail = ""
         try:
             if str(e.revision) != r.POST.get("revision"):
-                raise ValueError
+                messages.error(
+                    r,
+                    "Someone changed this registration. Review the latest details and try again.",
+                )
+                return redirect(r.path)
             if old == "Applied" and a in ("Active", "Declined"):
                 e.status = a
                 if a == "Active":
@@ -614,7 +617,13 @@ def record(r, pk):
         except ValueError:
             messages.error(
                 r,
-                "Change refused. Check current status, score and dates. Refresh before retrying.",
+                (
+                    "Enter a whole number from 0 to 100 for an active student."
+                    if a == "Exam"
+                    else "Check the last exam score and exit date. The date cannot be before the last exam or after today."
+                    if a in ("Completed", "Left")
+                    else "This record may have changed. Refresh the page and check its status before saving again."
+                ),
             )
         else:
             Version.objects.create(entry=e, actor=r.user, reason=a, snapshot=before)
@@ -694,10 +703,16 @@ def validate_history(values):
     return row
 
 
+class FileProblem(ValueError):
+    """Plain-language feedback for a file the user can correct."""
+
+
 def parse(f, mapping=None, cfg=None, history=False):
     if f.size > 2_000_000:
-        raise ValueError
+        raise FileProblem("Choose a file smaller than 2 MB.")
     ext = f.name.lower().split(".")[-1]
+    if ext not in ("csv", "xlsx", "docx"):
+        raise FileProblem("Choose a CSV, Excel (.xlsx) or Word (.docx) file.")
     if ext == "csv":
         rows = csv.reader(io.StringIO(f.read().decode("utf-8-sig")))
     else:
@@ -762,9 +777,11 @@ def parse(f, mapping=None, cfg=None, history=False):
     if not {"code", "name"} <= indexes.keys() or len(set(indexes.values())) != len(
         indexes
     ):
-        raise ValueError
+        raise FileProblem(
+            "Check the first row. Include separate code and name columns, as in Standard.csv."
+        )
     out = []
-    for row in rows:
+    for number, row in enumerate(rows, 2):
         if not any(row):
             continue
         if len(out) >= 1500:
@@ -774,11 +791,23 @@ def parse(f, mapping=None, cfg=None, history=False):
             for k, i in indexes.items()
         }
         if any(v.startswith("=") for v in values.values()):
-            raise ValueError
+            raise FileProblem(
+                f"Row {number} contains a formula. Paste the value instead."
+            )
         form = Person(values, cfg=cfg)
         if not form.is_valid():
-            raise ValueError
-        out.append(form.cleaned_data | (validate_history(values) if history else {}))
+            key = next(iter(form.errors))
+            raise FileProblem(
+                f"Row {number} · {form.fields[key].label or key}: {form.errors[key][0]}"
+            )
+        try:
+            out.append(
+                form.cleaned_data | (validate_history(values) if history else {})
+            )
+        except (ValueError, KeyError, OverflowError) as exc:
+            raise FileProblem(
+                f"Row {number} · Check the dates, payment and exam details against History.csv."
+            ) from exc
     if not out:
         raise ValueError
     return out
@@ -798,7 +827,13 @@ def bulk(r):
     if r.method == "POST":
         if "confirm" in r.POST:
             data = r.session.get("pending")
-            if data and data["token"] == r.POST.get("confirm"):
+            if data and data.get("issues"):
+                r.session.pop("pending")
+                messages.error(
+                    r,
+                    "Fix the flagged records and preview again. Nothing was imported.",
+                )
+            elif data and data["token"] == r.POST.get("confirm"):
                 r.session.pop("pending")
                 try:
                     with transaction.atomic():
@@ -843,18 +878,56 @@ def bulk(r):
                     cols = Mapping.objects.get(pk=r.POST["mapping"]).columns
                 rows = parse(r.FILES["file"], cols, cfg, "history" in r.POST)
                 if len({row["code"] for row in rows}) != len(rows):
-                    raise ValueError
+                    raise FileProblem(
+                        "A student ID appears twice in this file. Keep one row per student for this batch."
+                    )
                 if any(
                     row.get("amount") and row["amount"] != str(o.fee) for row in rows
                 ):
-                    raise ValueError
+                    raise FileProblem(
+                        "A payment does not match the course fee. Check the amount column."
+                    )
                 name = r.POST.get("layout", "").strip()[:60]
                 if name:
                     Mapping.objects.update_or_create(
                         name=name, defaults={"columns": cols}
                     )
                     audit(r, "Saved import layout", d=name)
+                codes = [row["code"] for row in rows]
+                present = set(
+                    Entry.objects.filter(
+                        offering=o, student__code__in=codes
+                    ).values_list("student__code", flat=True)
+                )
+                profiles = {s.code: s for s in Student.objects.filter(code__in=codes)}
+                issues = []
+                for n, row in enumerate(rows, 1):
+                    s = profiles.get(row["code"])
+                    if row["code"] in present:
+                        issues.append(
+                            f"Record {n} — duplicate application. Check Register or the Recycle Bin."
+                        )
+                    elif s and (
+                        s.name.casefold() != row["name"].casefold()
+                        or (row["phone"] and s.phone != row["phone"])
+                        or any(
+                            v and s.extra.get(k) != v for k, v in extras(row).items()
+                        )
+                    ):
+                        issues.append(
+                            f"Record {n} — student ID and profile do not match."
+                        )
+                    elif not available(
+                        o,
+                        date.fromisoformat(row["application date"])
+                        if row.get("application date")
+                        else localdate(),
+                    ):
+                        issues.append(f"Record {n} — admission dates do not match.")
                 data = {
+                    "issues": issues,
+                    "ready": len(rows) - len(issues),
+                    "duplicates": len(present),
                     "id": o.pk,
                     "title": str(o),
                     "rows": rows,
@@ -863,6 +936,8 @@ def bulk(r):
                     "fields": cfg.fields,
                 }
                 r.session["pending"] = data
+            except FileProblem as error:
+                messages.error(r, f"{error} No records were added.")
             except (
                 KeyError,
                 IndexError,
@@ -942,6 +1017,18 @@ class SettingsForm(forms.ModelForm):
     class Meta:
         model = Policy
         fields = "__all__"
+        labels: ClassVar = {
+            "years": "Keep records for (years)",
+            "recovery_months": "Allow restore for (months)",
+            "backup_months": "Keep backups for (months)",
+            "backup_hour": "Daily backup hour (India, 0–23)",
+            "fields": "Extra student details",
+            "college": "Institute name",
+        }
+        help_texts: ClassVar = {
+            "years": "At least 3 years after the student finishes or leaves. Applies to new registrations.",
+            "backup_hour": "For example, enter 20 for 8 pm.",
+        }
 
     def clean_fields(self):
         value = self.cleaned_data["fields"]
@@ -1042,7 +1129,7 @@ def manage(r, pk):
                     e.removed = None
                 elif e.removed:
                     raise ValueError
-                elif op == "archive":
+                elif op == "archive" and e.status != "Active":
                     e.removed = localdate()
                 elif op == "assign":
                     e.assigned.set(
@@ -1155,12 +1242,19 @@ def manage(r, pk):
 @login_required
 def recovery(r):
     admin(r)
+    from datetime import timedelta
+
     qs = Entry.objects.select_related("student", "offering")
     return render(
         r,
         "recovery.html",
         {
             "deleted": qs.exclude(removed=None),
+            "upcoming": [
+                e
+                for e in qs.exclude(exit_date=None)
+                if localdate() < e.expiry <= localdate() + timedelta(days=90)
+            ],
             "due": [e for e in qs.exclude(exit_date=None) if e.expiry <= localdate()],
         },
     )
@@ -1198,9 +1292,19 @@ def imports(r):
                 audit(r, "Reversed import", e, reason)
             run.reverted = True
             run.save()
-            messages.success(r, "Applications moved to Recovery.")
+            messages.success(r, "Applications moved to the Recycle Bin.")
         return redirect("/imports/")
-    return render(r, "imports.html", {"runs": ImportRun.objects.order_by("-id")[:100]})
+    from django.core.paginator import Paginator
+
+    runs = ImportRun.objects.select_related("actor", "offering").order_by("-id")
+    return render(
+        r,
+        "imports.html",
+        {
+            "runs": Paginator(runs, 50).get_page(r.GET.get("page")),
+            "layouts": Mapping.objects.order_by("name"),
+        },
+    )
 
 
 class FacultyReset(SetPasswordForm):

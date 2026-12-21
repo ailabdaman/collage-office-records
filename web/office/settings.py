@@ -161,3 +161,5 @@ if os.getenv("OFFICE_HOST"):
     SECURE_REDIRECT_EXEMPT = [r"^health/$", r"^live/$"]
 SESSION_COOKIE_NAME = "college_session"
 CSRF_COOKIE_NAME = "college_csrf"
+MIDDLEWARE.append("records.desk.Pause")
+TEMPLATES[0]["OPTIONS"]["context_processors"].append("records.desk.common")

@@ -1,3 +1,21 @@
+# RC6 pilot checks
+
+A fresh ZIP extraction passed 58 Django tests on PostgreSQL 16.2 and 58 on SQLite. Six new tests cover access to live readings, simulated Kubernetes responses, missing readings, disk alerts, spreadsheet row errors and a missing course choice. Django check, migrations check, lint on the modified application files and Bash syntax checks passed. Chromium checked live Linux readings, the walkthrough and six mobile pages at 390 pixels. The guide has 11 screenshots from a fictional local example.
+
+All 16 Kubernetes resources passed schema checks against Kubernetes 1.34. The web deployment starts at three replicas. The autoscaler targets three to six at 65% of requested CPU. An isolated shell test reproduced init.sh from the embedded Compose command. The database still uses the named data volume.
+
+No actual K3s cluster, Docker engine, Windows command interpreter or HP Z2 was available here. Test real scaling, rollout, Windows repair and startup, recovery from backup, disk usage, CPU and memory under normal office load before entering real data. See START-HERE.txt and OFFICE-DEPLOYMENT.md. Earlier results follow.
+
+# RC5 verification · 21 December 2026
+
+52 tests passed on PostgreSQL 16.2 and 52 on SQLite from a fresh ZIP extraction. The 8 new tests cover guide permissions, calendar and phone search, maintenance, logo, session termination, self-service password change, bulk retention and recovery, stale selection, import feedback and the latest examination result. Django check, migration consistency, modified application lint and shell syntax checks passed. Chromium opened the walkthrough and advanced a step. Register, Guide, Application, System and Calendar fit a 390-pixel screen in the smoke test. The eight in-app screenshots use synthetic records.
+
+The 11 Kubernetes resources passed strict Kubernetes 1.34 schema validation. No running K3s, Docker daemon, Windows machine or HP Z2 was available. Actual image builds, launchers, probes, pod replacement, automatic boot, Caddy certificate trust, firewall, external backups and recovery on the office network must be verified before production. This is a pilot release. Read OFFICE-DEPLOYMENT.md before installation. Earlier results below apply to previous release candidates only.
+
+# RC4 verification
+
+44 Django tests passed on PostgreSQL 16.2 and again on SQLite from the extracted release. Nine new tests cover administrator permissions, confirmation, stale requests, protected results, linked courses and imports, backup age, shared profiles, recovery and deletion. The tests use fictional records and simulate the backup timestamp. No schema changes from RC3. Windows, Docker upgrade, office networking and the physical HP Z2 still need local verification.
+
 # RC3 verification
 
 35 Django tests passed on PostgreSQL. Checks include automatic dates and IDs, closed admissions, faculty removal, reassignment privacy, restoration, faculty reset restrictions and old-session invalidation, audit protections, record removal and IndiaAI duplicate handling. An existing RC2 event remained after migration. An encrypted archive was restored into a separate PostgreSQL database and a direct history deletion was rejected. An isolated test of the supplied CSV created two profiles and four applications, remained unchanged on retry and was rolled back. Only synthetic CSV data is packaged.

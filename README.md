@@ -1,22 +1,31 @@
+# Read START-HERE.txt first
+
+For the old Windows init.sh error use Office-Menu.cmd and press **8**. For Ubuntu Kubernetes use **bash Office-Menu.sh** and choose **9**. Windows and Kubernetes have separate databases.
+
 # Collage Office Records
 
-A locally hosted Django and PostgreSQL application for college admissions, faculty assignments, exam results, fee receipts and certificates. The current release candidate is **1.0 RC3**.
+**Start here** · [Z2 installation and recovery](OFFICE-DEPLOYMENT.md) · [Staff exercises](TRAINING.md) · Sign in and choose **Help & Guide** for searchable instructions.
+
+For Windows testing use the Compose instructions below. For the Ubuntu office server use the separate K3s installation. Do not run both installations on one workstation.
+
+A locally hosted Django and PostgreSQL application for college admissions, faculty assignments, exam results, fee receipts and certificates. The current release candidate is **1.0 RC6**.
 
 | Goal | Start here |
 |---|---|
 | Install on Windows or Ubuntu | [First run](#first-run-on-your-own-computer) |
-| Update an RC2 installation | [Upgrade](#upgrade-from-rc2) |
+| Update RC2 through RC5 | [Upgrade](#upgrade-from-rc2-through-rc5) |
+| Delete or recover old records | [Administrator guide](ADMIN-DELETE.md) |
 | Configure the office workstation and recovery | [Operations](OPERATIONS.md) |
 | Review verification and known limitations | [Tests](TESTS.md) |
-| Evaluate an optional K3s deployment | [Kubernetes plan](College_Office_Kubernetes_Plan.md) |
+| Deploy K3s on a dedicated Ubuntu Z2 | [Kubernetes plan](College_Office_Kubernetes_Plan.md) |
 
 Keep the repository private. Use only fictional test records here. Store real imports, exports, backups, certificates, local configuration and credentials outside the checkout. The three tracked CSV fixtures are synthetic. Never overwrite them with student records.
 
-## Upgrade from RC2
+## Upgrade from RC2 through RC5
 
-1. Leave Docker and the RC2 containers running. Stop staff data entry during the update. Confirm access to your encrypted backup and the matching office.env. Keep the old release folder.
+1. Leave Docker and the existing containers running. Stop staff data entry during the update. Confirm access to your encrypted backup and the matching office.env. Keep the old release folder.
 2. Extract this ZIP into a new folder. Double-click Update-Windows.cmd on the same Windows account and Docker engine. On Ubuntu run bash Update-Linux.sh. The update backs up the running database and rebuilds the application. Stop if the backup fails.
-3. The app applies three new migrations automatically. Preserve the old Docker project name, volume and CollegeOfficeV1 state folder. Do not delete containers or volumes manually. Rollback requires the pre-upgrade database backup together with the corresponding release, because the audit protection is intentionally irreversible through Django migrations.
+3. Migrations run automatically, including the new office controls table. Preserve the old Docker project name, volume and CollegeOfficeV1 state folder. Do not delete containers or volumes manually. Rollback requires the pre-upgrade database backup together with the corresponding release, because the audit protection is intentionally irreversible through Django migrations.
 4. Open http://127.0.0.1:8790/ on the local Windows installation and press Ctrl+F5. Verify your course list and earlier History. Linux office-mode users should use their existing HTTPS address.
 
 ## Registration
@@ -47,7 +56,7 @@ History includes staff activity, sign-ins and failures, record changes, imports,
 
 Open Courses and search for the existing batch before creating another. Select Edit course or New course. Tick existing teachers or expand Add new faculty and supply a username and password twice. Save course creates the account and assigns it in the same transaction. Enter one new teacher per save. Edit again to create another. Individual assignments still override the course roster. Use Add student on the course card to preselect the course. Application counts can be zero. The two chart panels rely on enrollments.
 
-The Kubernetes plan is separate from installation. Do not enable Kubernetes for this update.
+Use OFFICE-DEPLOYMENT.md for the dedicated K3s deployment. Compose updates do not convert existing installations to Kubernetes.
 
 Windows launcher revision. Use running Docker Desktop with Linux containers and current Compose v2. This version stays on the selected local Windows engine and does not install WSL. Ignore the WSL fallback instructions below.
 
@@ -61,7 +70,7 @@ Use fictional data for verification. Extract the whole archive into a simple loc
 4. Under Courses → New course add Python, batch 2026-A, 2026-01-01 to 2026-06-30, fee 500 and pass mark 40. Leave Opens and Closes empty for the demo. These control application dates separately from course duration. Leave Retired unchecked. Add another course with fee zero.
 5. Use Import → Other formats to preview Standard.csv, then confirm. The expected result is three applications. Importing the same file again must not create duplicates. Try another empty offering to test reversing an unchanged import through Import history.
 6. Select the first student. Enroll, record one full payment, print the receipt, save an exam score of 35 then 75, and complete with today's date. Print the certificate or use Save as PDF. Check Alumni, History, and a review date three years after completion. Completion is based on the latest exam. Unpaid balances do not block completion.
-7. Use Register for another course on the record. Select the free course. The existing student is reused automatically. Use another student to test withdrawal. Under Edit, assign or restore, give a reason before changing anything. Archive an enrollment and recover it under Recovery. Test correcting a profile and restoring its earlier version.
+7. Use Register for another course on the record. Select the free course. The existing student is reused automatically. Use another student to test withdrawal. Under Edit, assign or restore, give a reason before changing anything. Archive an enrollment and recover it under Recycle Bin. Test correcting a profile and restoring its earlier version.
 8. Run Faculty-Windows.cmd or bash Faculty-Linux.sh while the system is running. Assign that login to an offering in Courses. Test in a private browser window. Faculty can view their roster including fee status and enter exams. Individual assignments override course assignments for one enrollment. Other actions are restricted to Admin. Admins can also use Add new faculty on the course form.
 9. Run Backup-Windows.cmd or bash Backup-Linux.sh. Refresh the register and check the backup timestamp. Use Stop and Start to verify persistence. Launchers are provided for both platforms. Docker restarts services after an engine restart unless deliberately stopped. Windows or WSL may require login and manual startup. Use native Ubuntu on the Z2 for unattended operation.
 
@@ -74,7 +83,7 @@ For past records, select the history checkbox, use History.csv and a matching �
 ## Operational safeguards
 
 - Application dates filter the register. Registration and completion charts use enrollment dates and ignore the status filter. Batch labels should include the year. The completion denominator includes withdrawals. Exported Excel reflects the register filters. Certificates and receipts print from the browser.
-- Retire an offering to prevent further applications. Removing an unused course is permanent. Changes to pass mark, fees and retention years apply to new applications. Shared profile edits affect all enrollments. Restore a previous enrollment to recover its status and exam attempts. Posted fees require a separate reversal. Reopening or reissuing increments the certificate identifier. Previously printed copies cannot be recalled.
+- Close a course to prevent further applications. Removing an unused course is permanent. Changes to pass mark, fees and retention years apply to new applications. Shared profile edits affect all enrollments. Restore a previous enrollment to recover its status and exam attempts. Posted fees require a separate reversal. Reopening or reissuing increments the certificate identifier. Previously printed copies cannot be recalled.
 - The 24-month recovery period is capped by the three-year hold from actual exit. Retention review is manual. Unsuccessful applications and open records have no automatic purge date. Soft-deleted records may remain stored after the recovery window until the office applies its retention policy. Backup copies rotate separately.
 - Failed sign-ins are recorded by Django Axes. Six failures trigger temporary lockout. The activity page covers successful sessions, applications, modifications, imports, exports and changes to settings. The audit database is not immutable against database administrators.
 - The application uses a single exam score out of 100. No attendance, student accounts, email, direct Sheets synchronization, AI, Power BI or remote access. No external network is required during normal operation.

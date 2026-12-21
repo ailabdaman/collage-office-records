@@ -1,0 +1,38 @@
+COLLAGE OFFICE RECORDS  |  RC6
+
+WINDOWS  -  If your old app stopped with an init.sh error
+
+1. Open Docker Desktop. Wait until it starts.
+2. Keep your old database and office.env file. Do not delete them.
+3. Extract the whole ZIP into a new folder such as C:\Office-RC6.
+4. Open CollegeOffice. Double-click Office-Menu.cmd.
+5. Press 8. This is for the stopped database on your old installation.
+6. Read the message. If you see the correct database, press Y.
+7. Wait for the app to open. Check your students and courses.
+
+Repair checks the old database files. It replaces the stopped database
+container, keeps the existing data volume and checks the registration count.
+It makes a backup before updating the app. If any check fails, stop.
+Keep the first error message. Never send passwords or office.env.
+
+If your old app is already running, choose 4 to update it.
+If you have never installed the app on this computer, choose 1.
+For a normal restart, choose 2. To check the app, choose 7.
+Windows uses Docker Compose. It does not run the Kubernetes setup.
+
+NEW HP Z2  -  Ubuntu and Kubernetes
+
+1. Read OFFICE-DEPLOYMENT.md before you start.
+2. Open Terminal in the CollegeOffice folder.
+3. Run bash Office-Menu.sh
+4. Choose 9 for Kubernetes.
+5. Choose 1 to prepare a new server. Follow the instructions.
+6. Run the menu again. Choose 9, then 2 to install.
+7. Use 9, then 4 to check the app and automatic scaling.
+
+If RC5 already runs on K3s, back up the database first. Choose 9, then 3.
+A new K3s installation starts with an empty database.
+It does not copy your Windows records.
+
+Sign in. Choose Help & Guide for pictures and steps.
+Choose System to check the backup and system use.
